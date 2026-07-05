@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<!-- Water the Plant — v1.0 — 2026-07-04 — phone release: test mode removed, home-screen icon -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Water the Plant</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    height: 100%;
+    background: #f6f3ec;
+    font-family: -apple-system, "Helvetica Neue", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+  }
+  #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Width capped so plant + status always fit the window height (SVG is 3:4). */
+  #plantBox { width: min(90vw, 420px, 62vh); }
+  svg { width: 100%; height: auto; display: block; }
+  #status {
+    color: #7a7468;
+    font-size: 16px;
+    margin-top: 6px;
+    text-align: center;
+    min-height: 22px;
+  }
+  #pips { display: flex; gap: 10px; margin-top: 8px; }
+  .pip {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid #9db8d2; background: transparent;
+    transition: background 0.3s;
+  }
+  .pip.full { background: #6f8fae; border-color: #6f8fae; }
+  #ver {
+    position: fixed; bottom: 10px; left: 12px;
+    font-size: 11px; color: #d6d0c4;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="plantBox">
+    <svg id="plantSvg" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg">
+      <!-- stalks + leaves drawn by JS -->
+      <g id="plant"></g>
+      <!-- pot -->
+      <g>
+        <ellipse cx="150" cy="302" rx="58" ry="10" fill="#4a3a2c"/>
+        <path d="M96,302 L112,368 Q150,378 188,368 L204,302 Q150,314 96,302 Z" fill="#c07a50"/>
+        <path d="M92,296 Q150,310 208,296 L206,310 Q150,322 94,310 Z" fill="#a9633e"/>
+      </g>
+      <!-- water drops layer -->
+      <g id="drops"></g>
+      <!-- watering can: tap target, flies up to pour -->
+      <g id="can" style="cursor:pointer">
+        <g id="canArt">
+          <g transform="translate(-47.5,-47.5) scale(0.95)">
+            <g fill="#6f8fae">
+              <path d="M30,45 L70,45 L66,80 Q50,86 34,80 Z"/>
+              <path d="M38,45 Q50,28 62,45" fill="none" stroke="#6f8fae" stroke-width="6"/>
+              <path d="M30,50 L10,32 L16,26 L34,44 Z"/>
+              <circle cx="12" cy="28" r="7"/>
+            </g>
+            <ellipse cx="50" cy="45" rx="20" ry="4" fill="#9db8d2"/>
+            <!-- generous invisible tap area -->
+            <rect x="-10" y="8" width="110" height="95" fill="transparent"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div id="status"></div>
+  <div id="pips">
+    <div class="pip" id="pip0"></div>
+    <div class="pip" id="pip1"></div>
+    <div class="pip" id="pip2"></div>
+  </div>
+
+  <div id="ver">v1.0 &middot; 2026-07-04</div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- state ----------
+  var K_LAST = "wtp_lastWatered", K_POURS = "wtp_pours", K_LASTPOUR = "wtp_lastPour";
+  var lastWatered = Number(localStorage.getItem(K_LAST));
+  if (!lastWatered) {
+    lastWatered = Date.now();
+    localStorage.setItem(K_LAST, String(lastWatered));
+  }
+  var pours = Number(localStorage.getItem(K_POURS)) || 0;      // 0..3 taps this round
+  var lastPour = Number(localStorage.getItem(K_LASTPOUR)) || 0;
+  var SESSION_MS = 15 * 60000;    // partial waterings expire after 15 min (taps happen together)
+  var displayD = 0;
+
+  function save() {
+    localStorage.setItem(K_LAST, String(lastWatered));
+    localStorage.setItem(K_POURS, String(pours));
+    localStorage.setItem(K_LASTPOUR, String(lastPour));
+  }
+
+  // ---------- droop model ----------
+  // 0-20h: barely sags. 20-24h: gets mildly droopy and a touch duller.
+  // 24-48h: slowly wilts further. Only at 48h+ does it look truly dead.
+  // Each pour cancels a third of the current droop; 3 pours = fresh start.
+  function droopFromHours(h) {
+    if (h <= 20) return 0.15 * (h / 20);
+    if (h <= 24) return 0.15 + 0.30 * ((h - 20) / 4);   // mild droop by 24h (0.45)
+    if (h >= 48) return 1;
+    return 0.45 + 0.55 * ((h - 24) / 24);               // gradual decline over day 2
+  }
+  function hoursSince() {
+    return (Date.now() - lastWatered) / 3600000;
+  }
+  function housekeeping() {
+    // expire an unfinished 1-2 tap session (see SESSION_MS)
+    if (pours > 0 && pours < 3 && Date.now() - lastPour > SESSION_MS) { pours = 0; save(); }
+    // once the plant gets thirsty again, the old "3 of 3" no longer counts
+    if (pours === 3 && hoursSince() >= 20) { pours = 0; save(); }
+  }
+  function targetD() {
+    return droopFromHours(hoursSince()) * (1 - pours / 3);
+  }
+
+  // ---------- plant geometry (pothos) ----------
+  var stalks = [
+    { bx: 128, pTip: [ 84, 208], dTip: [ 50, 290], flip: -1, L: 54 },
+    { bx: 134, pTip: [ 98, 176], dTip: [ 68, 276], flip: -1, L: 60 },
+    { bx: 140, pTip: [114, 150], dTip: [ 88, 262], flip: -1, L: 66 },
+    { bx: 146, pTip: [132, 130], dTip: [110, 250], flip: -1, L: 72 },
+    { bx: 150, pTip: [154, 122], dTip: [192, 244], flip:  1, L: 76 },
+    { bx: 154, pTip: [174, 134], dTip: [212, 256], flip:  1, L: 72 },
+    { bx: 160, pTip: [192, 154], dTip: [228, 268], flip:  1, L: 66 },
+    { bx: 166, pTip: [206, 180], dTip: [240, 280], flip:  1, L: 60 },
+    { bx: 172, pTip: [218, 210], dTip: [250, 292], flip:  1, L: 54 }
+  ];
+  var BASE_Y = 298;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function leafColor(d) {
+    return "hsl(" + lerp(130, 72, d) + ", 48%, " + lerp(30, 40, d) + "%)";
+  }
+  function veinColor(d) {
+    return "hsl(" + lerp(130, 72, d) + ", 40%, 52%)";
+  }
+  function heartLeaf(L, W, flip, fill, vein) {
+    return '<path d="M0,0 Q' + (0.28 * L).toFixed(1) + ',' + (-W) + ' ' + (0.68 * L).toFixed(1) + ',' + (-0.82 * W).toFixed(1) +
+      ' Q' + (0.96 * L).toFixed(1) + ',' + (-0.3 * W).toFixed(1) + ' ' + L + ',0' +
+      ' Q' + (0.96 * L).toFixed(1) + ',' + (0.3 * W).toFixed(1) + ' ' + (0.68 * L).toFixed(1) + ',' + (0.82 * W).toFixed(1) +
+      ' Q' + (0.28 * L).toFixed(1) + ',' + W + ' 0,0 Z" fill="' + fill + '"/>' +
+      '<path d="M3,0 Q' + (0.5 * L).toFixed(1) + ',' + (2 * flip) + ' ' + (L - 5) + ',0" fill="none" stroke="' + vein + '" stroke-width="1.6"/>';
+  }
+
+  function drawPlant(d) {
+    var parts = [], col = leafColor(d), vein = veinColor(d);
+    for (var i = 0; i < stalks.length; i++) {
+      var s = stalks[i];
+      var tipX = lerp(s.pTip[0], s.dTip[0], d);
+      var tipY = lerp(s.pTip[1], s.dTip[1], d);
+      var arc = lerp(30, 85, d);
+      var ctlX = lerp(s.bx, tipX, 0.45);
+      var ctlY = Math.min(tipY, BASE_Y) - arc;
+
+      parts.push('<path d="M' + s.bx + ',' + BASE_Y +
+        ' Q' + ctlX.toFixed(1) + ',' + ctlY.toFixed(1) +
+        ' ' + tipX.toFixed(1) + ',' + tipY.toFixed(1) +
+        '" fill="none" stroke="' + col + '" stroke-width="5" stroke-linecap="round"/>');
+
+      var ang = Math.atan2(tipY - ctlY, tipX - ctlX) * 180 / Math.PI;
+      parts.push('<g transform="translate(' + tipX.toFixed(1) + ',' + tipY.toFixed(1) +
+        ') rotate(' + ang.toFixed(1) + ')">' +
+        heartLeaf(s.L, s.L * 0.4, s.flip, col, vein) + '</g>');
+
+      if (s.L >= 60) {   // second smaller leaf halfway up longer stalks
+        var t = 0.5, u = 1 - t;
+        var mx = u * u * s.bx + 2 * u * t * ctlX + t * t * tipX;
+        var my = u * u * BASE_Y + 2 * u * t * ctlY + t * t * tipY;
+        var mdx = 2 * u * (ctlX - s.bx) + 2 * t * (tipX - ctlX);
+        var mdy = 2 * u * (ctlY - BASE_Y) + 2 * t * (tipY - ctlY);
+        var mAng = Math.atan2(mdy, mdx) * 180 / Math.PI + s.flip * lerp(30, 55, d);
+        var mL = s.L * 0.55;
+        parts.push('<g transform="translate(' + mx.toFixed(1) + ',' + my.toFixed(1) +
+          ') rotate(' + mAng.toFixed(1) + ')">' +
+          heartLeaf(mL, mL * 0.4, s.flip, col, vein) + '</g>');
+      }
+    }
+    parts.push('<path d="M132,298 Q108,278 94,284 Q110,300 132,298 Z" fill="' + col + '"/>');
+    parts.push('<path d="M168,298 Q192,278 206,284 Q190,300 168,298 Z" fill="' + col + '"/>');
+    document.getElementById("plant").innerHTML = parts.join("");
+  }
+
+  // ---------- watering can animation ----------
+  // Docked beside the pot; on tap it flies above the plant, tilts, pours, returns.
+  var DOCK = { x: 246, y: 340, r: 0 };
+  var POUR = { x: 175, y: 58, r: -38 };
+  var CAN_SCALE = 0.95;
+  // spout tip in global coords when the can is at the POUR position
+  function pourSpout() {
+    var lx = (12 - 50) * CAN_SCALE, ly = (28 - 50) * CAN_SCALE;   // rose center in can-local coords
+    var a = POUR.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return { x: POUR.x + lx * c - ly * s, y: POUR.y + lx * s + ly * c };
+  }
+  var FLY = 500, POUR_T = 900, BACK = 500;   // ms
+  var anim = null;
+  var pourCommitted = false;
+
+  function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  function setCan(x, y, r) {
+    document.getElementById("can").setAttribute("transform",
+      "translate(" + x.toFixed(1) + "," + y.toFixed(1) + ") rotate(" + r.toFixed(1) + ")");
+  }
+
+  var WATER = "#2f7fd1";          // deeper, bluer water
+  var WATER_LIGHT = "#5aa3e8";
+
+  function spawnDrops() {
+    var sp = pourSpout();
+    var html = "";
+    // spray fan: droplets arc from the spout across the plant and into the pot,
+    // looping continuously while the can pours
+    for (var i = 0; i < 26; i++) {
+      var landX = 96 + Math.random() * 108;               // spread over plant + pot
+      var landY = 278 + Math.random() * 16;
+      var cx = sp.x + (landX - sp.x) * 0.55;              // control point: gentle outward arc
+      var cy = sp.y + (landY - sp.y) * 0.35;
+      var dur = (0.45 + Math.random() * 0.3).toFixed(2);
+      var begin = (Math.random() * 0.6).toFixed(2);
+      var r = (2.2 + Math.random() * 1.8).toFixed(1);
+      var col = Math.random() < 0.35 ? WATER_LIGHT : WATER;
+      html += '<circle cx="0" cy="0" r="' + r + '" fill="' + col + '" opacity="0.9">' +
+        '<animateMotion path="M' + sp.x.toFixed(1) + ',' + sp.y.toFixed(1) +
+        ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + landX.toFixed(1) + ',' + landY.toFixed(1) +
+        '" dur="' + dur + 's" begin="' + begin + 's" repeatCount="indefinite"/>' +
+        '<animate attributeName="opacity" values="0;0.9;0.9;0" keyTimes="0;0.15;0.75;1" dur="' + dur +
+        's" begin="' + begin + 's" repeatCount="indefinite"/>' +
+        '</circle>';
+    }
+    // small splashes where the spray lands
+    var splashes = [118, 150, 182];
+    for (var j = 0; j < splashes.length; j++) {
+      html += '<ellipse cx="' + splashes[j] + '" cy="292" rx="10" ry="2.8" fill="' + WATER_LIGHT + '" opacity="0.4">' +
+        '<animate attributeName="rx" values="5;13;5" dur="0.55s" begin="' + (j * 0.18) + 's" repeatCount="indefinite"/>' +
+        '</ellipse>';
+    }
+    document.getElementById("drops").innerHTML = html;
+  }
+
+  function commitPour() {
+    pours = Math.min(3, pours + 1);
+    lastPour = Date.now();
+    if (pours === 3) lastWatered = Date.now();   // fully watered: timer restarts
+    save();
+    updateStatus();
+  }
+
+  function animateCan(now) {
+    if (!anim) return;
+    var t = now - anim.start;
+    if (t < FLY) {
+      var p = easeInOut(t / FLY);
+      setCan(lerp(DOCK.x, POUR.x, p), lerp(DOCK.y, POUR.y, p), lerp(DOCK.r, POUR.r, p));
+    } else if (t < FLY + POUR_T) {
+      if (!pourCommitted) { pourCommitted = true; spawnDrops(); commitPour(); }
+      var wob = Math.sin((t - FLY) / 90) * 2.5;
+      setCan(POUR.x, POUR.y, POUR.r + wob);
+    } else if (t < FLY + POUR_T + BACK) {
+      var q = easeInOut((t - FLY - POUR_T) / BACK);
+      setCan(lerp(POUR.x, DOCK.x, q), lerp(POUR.y, DOCK.y, q), lerp(POUR.r, DOCK.r, q));
+    } else {
+      setCan(DOCK.x, DOCK.y, DOCK.r);
+      document.getElementById("drops").innerHTML = "";
+      anim = null;
+    }
+  }
+
+  function water() {
+    if (anim) return;
+    housekeeping();
+    pourCommitted = false;
+    anim = { start: performance.now() };
+  }
+
+  // ---------- status + pips ----------
+  function updateStatus() {
+    var el = document.getElementById("status");
+    var h = hoursSince();
+    var msg;
+    if (pours === 3) msg = h < 1 ? "All watered &mdash; happy plant" : "Happy &mdash; watered " + Math.floor(h) + "h ago";
+    else if (pours > 0) msg = "Watered " + pours + " of 3";
+    else if (droopFromHours(h) >= 0.6) msg = "Thirsty &mdash; needs 3 waterings";
+    else msg = "Last watered " + Math.floor(h) + "h ago";
+    el.innerHTML = msg;
+    for (var i = 0; i < 3; i++) {
+      document.getElementById("pip" + i).className = "pip" + (i < pours ? " full" : "");
+    }
+  }
+
+  // ---------- main loop ----------
+  function frame(now) {
+    housekeeping();
+    var tgt = targetD();
+    if (Math.abs(tgt - displayD) < 0.002) displayD = tgt;
+    else displayD += (tgt - displayD) * 0.08;
+    drawPlant(displayD);
+    animateCan(now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- wire up ----------
+  document.getElementById("can").addEventListener("click", water);
+  setCan(DOCK.x, DOCK.y, DOCK.r);
+  displayD = targetD();
+  updateStatus();
+  setInterval(updateStatus, 60000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
