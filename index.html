@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Water the Plant — v1.2 — 2026-07-05 — peace lily graphics; 5s pot hold = make thirsty; wiggle + sunshine; 1-in-5 surprise visitors -->
+<!-- Water the Plant — v1.3 — 2026-07-05 — peace lily refinements; visitor fixes; 21-ray sun; two-stage thirst hold (5s=24h, 10s=48h) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -59,19 +59,30 @@
       <!-- ray of sunshine (shown on every full watering) -->
       <g id="sun">
         <circle cx="52" cy="56" r="19" fill="#f2c94c"/>
-        <g stroke="#f2c94c" stroke-width="4" stroke-linecap="round">
-          <line x1="52" y1="24" x2="52" y2="12"/>
-          <line x1="52" y1="88" x2="52" y2="100"/>
-          <line x1="20" y1="56" x2="8" y2="56"/>
-          <line x1="84" y1="56" x2="96" y2="56"/>
-          <line x1="29" y1="33" x2="21" y2="25"/>
-          <line x1="75" y1="33" x2="83" y2="25"/>
-          <line x1="29" y1="79" x2="21" y2="87"/>
-          <line x1="75" y1="79" x2="83" y2="87"/>
-        </g>
         <g stroke="#f7dd8a" stroke-width="5" stroke-linecap="round" opacity="0.8">
-          <line x1="66" y1="70" x2="120" y2="130"/>
-          <line x1="76" y1="60" x2="150" y2="110"/>
+          <line x1="75.5" y1="61" x2="120.5" y2="70.6"/>
+          <line x1="73.4" y1="66.9" x2="121.5" y2="91.4"/>
+          <line x1="69.8" y1="72.1" x2="112.9" y2="110.9"/>
+          <line x1="65.1" y1="76.1" x2="94.5" y2="119.8"/>
+          <line x1="59.4" y1="78.8" x2="72.4" y2="118.8"/>
+          <line x1="53.2" y1="80" x2="54.9" y2="111.9"/>
+          <line x1="47" y1="79.5" x2="42" y2="102.9"/>
+        </g>
+        <g stroke="#f7dd8a" stroke-width="4.5" stroke-linecap="round" opacity="0.8">
+          <line x1="43" y1="78.3" x2="37" y2="93.1"/>
+          <line x1="36.4" y1="74.2" x2="26" y2="86.4"/>
+          <line x1="31.4" y1="68.4" x2="17.7" y2="76.6"/>
+          <line x1="28.6" y1="61.2" x2="13" y2="64.7"/>
+          <line x1="28.1" y1="53.5" x2="12.2" y2="51.8"/>
+          <line x1="30.2" y1="46" x2="15.6" y2="39.4"/>
+          <line x1="34.4" y1="39.6" x2="22.7" y2="28.7"/>
+          <line x1="40.5" y1="34.9" x2="32.9" y2="20.8"/>
+          <line x1="47.8" y1="32.4" x2="45.1" y2="16.6"/>
+          <line x1="55.5" y1="32.3" x2="57.9" y2="16.4"/>
+          <line x1="62.9" y1="34.6" x2="70.2" y2="20.4"/>
+          <line x1="69.1" y1="39.2" x2="80.5" y2="28"/>
+          <line x1="73.6" y1="45.5" x2="88" y2="38.5"/>
+          <line x1="75.8" y1="52.9" x2="91.7" y2="50.8"/>
         </g>
       </g>
       <!-- stalks + leaves drawn by JS -->
@@ -89,7 +100,7 @@
       <!-- watering can: tap target, flies up to pour -->
       <g id="can" style="cursor:pointer">
         <g id="canArt">
-          <g transform="translate(-47.5,-47.5) scale(0.95)">
+          <g transform="translate(-52.5,-52.5) scale(1.05)">
             <g fill="#6f8fae">
               <path d="M30,45 L70,45 L66,80 Q50,86 34,80 Z"/>
               <path d="M38,45 Q50,28 62,45" fill="none" stroke="#6f8fae" stroke-width="6"/>
@@ -112,7 +123,7 @@
     <div class="pip" id="pip2"></div>
   </div>
 
-  <div id="ver">v1.2 &middot; 2026-07-05</div>
+  <div id="ver">v1.3 &middot; 2026-07-05</div>
 </div>
 
 <script>
@@ -163,20 +174,21 @@
   // ---------- plant geometry (peace lily) ----------
   // Broad lance-shaped blades rising from the soil, plus two white flowers.
   var leaves = [
-    { bx: 132, p: [ 76, 192], d: [ 52, 286], w: 16 },
-    { bx: 138, p: [ 96, 150], d: [ 74, 268], w: 19 },
-    { bx: 144, p: [116, 126], d: [ 96, 254], w: 22 },
-    { bx: 150, p: [140, 112], d: [184, 242], w: 24 },
-    { bx: 152, p: [162, 112], d: [200, 248], w: 24 },
-    { bx: 158, p: [186, 128], d: [220, 258], w: 22 },
-    { bx: 164, p: [208, 152], d: [238, 272], w: 19 },
-    { bx: 170, p: [226, 192], d: [252, 288], w: 16 },
-    { bx: 146, p: [126, 170], d: [104, 274], w: 13 },
-    { bx: 156, p: [178, 172], d: [222, 278], w: 13 }
+    { bx: 132, p: [ 64, 196], d: [ 52, 286], w: 16 },
+    { bx: 138, p: [ 84, 152], d: [ 74, 268], w: 19 },
+    { bx: 144, p: [106, 126], d: [ 96, 254], w: 22 },
+    { bx: 150, p: [134, 110], d: [184, 242], w: 24 },
+    { bx: 152, p: [168, 110], d: [200, 248], w: 24 },
+    { bx: 158, p: [196, 126], d: [220, 258], w: 22 },
+    { bx: 164, p: [220, 152], d: [238, 272], w: 19 },
+    { bx: 170, p: [238, 196], d: [252, 288], w: 16 },
+    { bx: 146, p: [118, 172], d: [104, 274], w: 13 },
+    { bx: 156, p: [186, 172], d: [222, 278], w: 13 }
   ];
   var flowers = [
-    { bx: 147, p: [118, 82], d: [ 90, 230] },
-    { bx: 155, p: [188, 72], d: [216, 234] }
+    { bx: 147, p: [114, 84], d: [ 88, 230] },
+    { bx: 151, p: [152, 60], d: [176, 224] },
+    { bx: 155, p: [192, 74], d: [218, 234] }
   ];
   var BASE_Y = 298;
 
@@ -213,17 +225,22 @@
 
     for (var i = 0; i < leaves.length; i++) {
       var s = leaves[i], g = stalkGeom(s, d);
-      // lens-shaped blade: two arcs bowed out along the normal at the midpoint
-      var m = qpt(g.bx, BASE_Y, g.cx, g.cy, g.tx, g.ty, 0.5);
+      // bare stem below; the blade starts 21% of the way up the spine
+      var b0 = qpt(g.bx, BASE_Y, g.cx, g.cy, g.tx, g.ty, 0.21);
+      var m = qpt(g.bx, BASE_Y, g.cx, g.cy, g.tx, g.ty, 0.6);
       var len = Math.hypot(m.dx, m.dy) || 1;
-      var nx = -m.dy / len, ny = m.dx / len, k = s.w * 1.9;
-      parts.push('<path d="M' + g.bx + ',' + BASE_Y +
-        ' Q' + (g.cx + nx * k).toFixed(1) + ',' + (g.cy + ny * k).toFixed(1) + ' ' + g.tx.toFixed(1) + ',' + g.ty.toFixed(1) +
-        ' Q' + (g.cx - nx * k).toFixed(1) + ',' + (g.cy - ny * k).toFixed(1) + ' ' + g.bx + ',' + BASE_Y +
-        ' Z" fill="' + col + '"/>');
-      // center rib
+      var nx = -m.dy / len, ny = m.dx / len, k = s.w * 1.8;
+      var mpx = (b0.x + g.tx) / 2, mpy = (b0.y + g.ty) / 2;
+      var c1x = 2 * (m.x + nx * k) - mpx, c1y = 2 * (m.y + ny * k) - mpy;
+      var c2x = 2 * (m.x - nx * k) - mpx, c2y = 2 * (m.y - ny * k) - mpy;
       parts.push('<path d="M' + g.bx + ',' + BASE_Y + ' Q' + g.cx.toFixed(1) + ',' + g.cy.toFixed(1) +
-        ' ' + g.tx.toFixed(1) + ',' + g.ty.toFixed(1) + '" fill="none" stroke="' + spine + '" stroke-width="1.6"/>');
+        ' ' + g.tx.toFixed(1) + ',' + g.ty.toFixed(1) + '" fill="none" stroke="' + spine + '" stroke-width="2.6"/>');
+      parts.push('<path d="M' + b0.x.toFixed(1) + ',' + b0.y.toFixed(1) +
+        ' Q' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + g.tx.toFixed(1) + ',' + g.ty.toFixed(1) +
+        ' Q' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + b0.x.toFixed(1) + ',' + b0.y.toFixed(1) +
+        ' Z" fill="' + col + '"/>');
+      parts.push('<path d="M' + b0.x.toFixed(1) + ',' + b0.y.toFixed(1) + ' Q' + m.x.toFixed(1) + ',' + m.y.toFixed(1) +
+        ' ' + g.tx.toFixed(1) + ',' + g.ty.toFixed(1) + '" fill="none" stroke="' + spine + '" stroke-width="1.4"/>');
     }
 
     // two white flowers: slender stem, white spathe, yellow spadix
@@ -243,9 +260,9 @@
   }
 
   // ---------- watering can animation ----------
-  var DOCK = { x: 246, y: 340, r: 0 };
+  var DOCK = { x: 256, y: 344, r: 0 };
   var POUR = { x: 175, y: 58, r: -38 };
-  var CAN_SCALE = 0.95;
+  var CAN_SCALE = 1.05;
   function pourSpout() {
     var lx = (12 - 50) * CAN_SCALE, ly = (28 - 50) * CAN_SCALE;
     var a = POUR.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -301,39 +318,57 @@
     setTimeout(function () { sun.style.opacity = "0"; }, 2600);
   }
 
-  function wingedVisitor(bodyCol, wingCol, flapDur, path, dur) {
+  function wingedVisitor(o) {
     // a stylized flyer: two wings that flap by squeezing toward the body
     return '<g>' +
-      '<animateMotion path="' + path + '" dur="' + dur + 's" fill="freeze" rotate="0"/>' +
+      '<animateMotion begin="indefinite" path="' + o.path + '" dur="' + o.dur + 's" fill="freeze" rotate="0"/>' +
+      '<g transform="scale(' + o.scale + ')">' +
       '<g>' +
-      '<animateTransform attributeName="transform" type="scale" values="1,1;0.25,1;1,1" dur="' + flapDur + 's" repeatCount="indefinite" additive="sum"/>' +
-      '<ellipse cx="-7" cy="-2" rx="7" ry="5" fill="' + wingCol + '"/>' +
-      '<ellipse cx="7" cy="-2" rx="7" ry="5" fill="' + wingCol + '"/>' +
-      '<ellipse cx="-6" cy="4" rx="5" ry="3.6" fill="' + wingCol + '" opacity="0.8"/>' +
-      '<ellipse cx="6" cy="4" rx="5" ry="3.6" fill="' + wingCol + '" opacity="0.8"/>' +
+      '<animateTransform attributeName="transform" type="scale" values="1,1;0.25,1;1,1" dur="' + o.flap + 's" repeatCount="indefinite" additive="sum"/>' +
+      '<ellipse cx="-7" cy="-2" rx="7" ry="5" fill="' + o.wing + '"/>' +
+      '<ellipse cx="7" cy="-2" rx="7" ry="5" fill="' + o.wing + '"/>' +
+      '<ellipse cx="-6" cy="4" rx="5" ry="3.6" fill="' + o.wing2 + '" opacity="0.85"/>' +
+      '<ellipse cx="6" cy="4" rx="5" ry="3.6" fill="' + o.wing2 + '" opacity="0.85"/>' +
+      (o.spots ? '<circle cx="-8.5" cy="-3" r="1.7" fill="' + o.spots + '"/><circle cx="8.5" cy="-3" r="1.7" fill="' + o.spots + '"/>' : '') +
       '</g>' +
-      '<ellipse cx="0" cy="0" rx="2.2" ry="6" fill="' + bodyCol + '"/>' +
-      '</g>';
+      '<ellipse cx="0" cy="0" rx="2.2" ry="6" fill="' + o.body + '"/>' +
+      '</g></g>';
   }
 
+  var critterTimers = [];
   function spawnSurprise() {
     var g = document.getElementById("critters");
+    // cancel leftover timers from a previous visitor so journeys never get cut short
+    for (var ct = 0; ct < critterTimers.length; ct++) clearTimeout(critterTimers[ct]);
+    critterTimers = [];
+    g.innerHTML = "";
     var pick = Math.floor(Math.random() * 3);
-    var html = "", life = 7000;
+    var html = "", life = 8000;
 
     if (pick === 0) {
-      // butterfly: bright, bobbing flight across the plant
-      html = wingedVisitor("#4a3a2c", "#e8923a", 0.22,
-        "M-25,170 Q40,120 90,150 Q140,180 170,120 Q200,80 250,110 Q300,140 330,100", 6);
+      // butterfly: bigger two-tone wings — orange fore, blue hind, pale spots
+      html = wingedVisitor({ body: "#4a3a2c", wing: "#d2402f", wing2: "#5a7fd4", spots: "#f7dd8a",
+        flap: 0.22, scale: 1.75, dur: 6,
+        path: "M-25,170 Q40,120 90,150 Q140,180 170,120 Q200,80 250,110 Q300,140 330,100" });
     } else if (pick === 1) {
       // moth: soft grey-tan, slower flap, loopier path
-      html = wingedVisitor("#6b5f4c", "#b8a98e", 0.34,
-        "M330,120 Q240,70 190,120 Q160,155 200,150 Q240,145 170,95 Q100,50 -30,110", 7);
+      html = wingedVisitor({ body: "#6b5f4c", wing: "#b8a98e", wing2: "#b8a98e", spots: null,
+        flap: 0.34, scale: 1, dur: 7,
+        path: "M330,120 Q240,70 190,120 Q160,155 200,150 Q240,145 170,95 Q100,50 -30,110" });
+      life = 9500;   // flight is 7s; generous buffer so it always exits the screen first
     } else {
       // ladybug: crawls up a stalk, pauses on a leaf, then flies off
       html = '<g>' +
-        '<animateMotion path="M116,296 Q132,294 146,292 Q141,240 136,175 Q100,120 -30,60" dur="6.5s" fill="freeze" rotate="auto"' +
-        ' calcMode="linear" keyPoints="0;0.5;0.5;1" keyTimes="0;0.55;0.75;1"/>' +
+        '<animateMotion id="lbCrawl" begin="indefinite" path="M116,296 Q133,295 150,296 Q143,200 139,140 Q137,120 134,110" dur="3.8s" fill="freeze" rotate="auto"/>' +
+        '<animateMotion id="lbFly" data-defer="1" begin="indefinite" path="M134,110 Q100,70 -30,40" dur="1.8s" fill="freeze" rotate="auto"/>' +
+        '<g id="lbOpen" opacity="0">' +
+        '<g transform="rotate(-50) translate(0,-9)"><ellipse rx="4" ry="8" fill="#dce9f4" opacity="0.9"/></g>' +
+        '<g transform="rotate(50) translate(0,-9)"><ellipse rx="4" ry="8" fill="#dce9f4" opacity="0.9"/></g>' +
+        '<g transform="rotate(-28) translate(0,-6)"><ellipse rx="4.5" ry="6.5" fill="#c0392b"/><circle cx="-1" cy="-1.5" r="1.2" fill="#4a3a2c"/></g>' +
+        '<g transform="rotate(28) translate(0,-6)"><ellipse rx="4.5" ry="6.5" fill="#c0392b"/><circle cx="1" cy="-1.5" r="1.2" fill="#4a3a2c"/></g>' +
+        '<circle cx="6" cy="0" r="2.6" fill="#4a3a2c"/>' +
+        '</g>' +
+        '<g id="lbClosed">' +
         '<circle cx="0" cy="0" r="6.5" fill="#c0392b"/>' +
         '<line x1="0" y1="-6.5" x2="0" y2="6.5" stroke="#4a3a2c" stroke-width="1.2"/>' +
         '<circle cx="-3" cy="-2" r="1.4" fill="#4a3a2c"/>' +
@@ -341,11 +376,28 @@
         '<circle cx="-2" cy="3" r="1.4" fill="#4a3a2c"/>' +
         '<circle cx="3.2" cy="3.4" r="1.2" fill="#4a3a2c"/>' +
         '<circle cx="6" cy="0" r="2.6" fill="#4a3a2c"/>' +
+        '</g>' +
         '</g>';
-      life = 7500;
+      life = 8500;
     }
     g.innerHTML = html;
-    setTimeout(function () { g.innerHTML = ""; }, life);
+    // kick off the flight now (a begin of "0s" would be in the page's past)
+    var motions = g.querySelectorAll("animateMotion");
+    for (var i2 = 0; i2 < motions.length; i2++) {
+      if (motions[i2].getAttribute("data-defer") === "1") continue;
+      if (motions[i2].beginElement) motions[i2].beginElement();
+    }
+    if (pick === 2) {
+      // ladybug: crawl reaches the leaf tip at 3.8s, sits, then launches at 5s — wings open at launch
+      critterTimers.push(setTimeout(function () {
+        var fly = document.getElementById("lbFly");
+        if (fly && fly.beginElement) fly.beginElement();
+        var o = document.getElementById("lbOpen"), c = document.getElementById("lbClosed");
+        if (o) o.setAttribute("opacity", "1");
+        if (c) c.setAttribute("opacity", "0");
+      }, 5000));
+    }
+    critterTimers.push(setTimeout(function () { g.innerHTML = ""; }, life));
   }
 
   function commitPour() {
@@ -391,29 +443,39 @@
   }
 
   // ---------- make-thirsty: hold the pot for 5 seconds ----------
-  var HOLD_MS = 5000;
-  var holdTimer = null, hintTimer = null;
+  var HOLD_STAGE1_MS = 5000, HOLD_STAGE2_MS = 10000;
+  var holdTimer1 = null, holdTimer2 = null, hintTimer = null;
 
-  function makeThirsty() {
-    lastWatered = Date.now() - 24 * 3600000;   // the mild 24-hour droop
+  function setDroopHours(h) {
+    lastWatered = Date.now() - h * 3600000;
     pours = 0;
     save();
     updateStatus();
   }
   function holdStart(e) {
     if (e.cancelable) e.preventDefault();
-    holdCancel();
+    holdClear();
     hintTimer = setTimeout(function () {
-      document.getElementById("status").textContent = "Keep holding to make the plant thirsty…";
-    }, 1200);
-    holdTimer = setTimeout(function () {
-      holdTimer = null;
-      makeThirsty();
-    }, HOLD_MS);
+      document.getElementById("status").textContent = "Keep holding…";
+    }, 1000);
+    holdTimer1 = setTimeout(function () {
+      holdTimer1 = null;
+      setDroopHours(24);
+      document.getElementById("status").textContent = "Thirsty (24h) — keep holding for full droop";
+    }, HOLD_STAGE1_MS);
+    holdTimer2 = setTimeout(function () {
+      holdTimer2 = null;
+      setDroopHours(48);
+      document.getElementById("status").textContent = "Fully wilted (48h) — you can let go";
+    }, HOLD_STAGE2_MS);
+  }
+  function holdClear() {
+    if (holdTimer1) { clearTimeout(holdTimer1); holdTimer1 = null; }
+    if (holdTimer2) { clearTimeout(holdTimer2); holdTimer2 = null; }
+    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
   }
   function holdCancel() {
-    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    holdClear();
     updateStatus();
   }
   var potG = document.getElementById("potG");
