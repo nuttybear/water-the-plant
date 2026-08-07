@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<!-- Water the Plant — v1.4 — 2026-08-06 — thirsty nudge: watering can pulses gently once the plant crosses the 24h droop point, stops the moment watering starts -->
+<!-- Water the Plant — v1.5 — 2026-08-07 — auto-update: on launch/refocus, quietly fetches the live copy (cache-bypassed), and if a newer version shipped, reloads onto it — so home-screen installs update without a reinstall; stronger thirsty pulse (can breathes ~10%) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="app-version" content="1.5">
 <link rel="apple-touch-icon" href="icon.png?v=2">
 <link rel="icon" type="image/png" href="icon.png?v=2">
 <title>Water the Plant</title>
@@ -51,7 +52,7 @@
   #canArt.thirsty-pulse { animation: thirstyPulse 3s ease-in-out infinite; }
   @keyframes thirstyPulse {
     0%, 100% { transform: scale(1); }
-    50%      { transform: scale(1.05); }
+    50%      { transform: scale(1.10); }
   }
   #ver {
     position: fixed; bottom: 10px; left: 12px;
@@ -130,7 +131,7 @@
     <div class="pip" id="pip2"></div>
   </div>
 
-  <div id="ver">v1.4 &middot; 2026-08-06</div>
+  <div id="ver">v1.5 &middot; 2026-08-07</div>
 </div>
 
 <script>
@@ -542,6 +543,45 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- auto-update ----------
+  // Home-screen installs cache hard; iOS won't notice a new deploy on its own.
+  // So we quietly fetch the live copy (bypassing the cache), read its version,
+  // and if it's newer than what's running, reload onto it. All state lives in
+  // localStorage, so the swap is seamless — the plant redraws exactly as it was.
+  var APP_VERSION = "1.5";
+  var lastUpdateCheck = 0;
+  function versionGreater(a, b) {
+    var pa = String(a).split("."), pb = String(b).split(".");
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var x = Number(pa[i]) || 0, y = Number(pb[i]) || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function requestedVersion() {
+    var m = location.search.match(/[?&]v=([\d.]+)/);
+    return m ? m[1] : null;
+  }
+  function checkForUpdate() {
+    if (anim) return;                              // never interrupt a pour
+    var nowT = Date.now();
+    if (nowT - lastUpdateCheck < 30000) return;    // at most once every 30s
+    lastUpdateCheck = nowT;
+    fetch(location.pathname + "?_=" + nowT, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (html) {
+        var m = html.match(/name="app-version"\s+content="([\d.]+)"/);
+        if (!m) return;
+        var latest = m[1];
+        // Reload only if genuinely newer AND not already the version we asked for
+        // (the second test makes a reload loop impossible even on a stale fetch).
+        if (versionGreater(latest, APP_VERSION) && requestedVersion() !== latest) {
+          location.replace(location.pathname + "?v=" + latest);
+        }
+      })
+      .catch(function () { /* offline or blocked: stay on the current version */ });
+  }
+
   // ---------- wire up ----------
   document.getElementById("can").addEventListener("click", water);
   setCan(DOCK.x, DOCK.y, DOCK.r);
@@ -549,6 +589,10 @@
   updateStatus();
   setInterval(updateStatus, 60000);
   requestAnimationFrame(frame);
+  checkForUpdate();
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) checkForUpdate();
+  });
 })();
 </script>
 </body>
