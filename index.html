@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Water the Plant — v1.3 — 2026-07-05 — peace lily refinements; visitor fixes; 21-ray sun; two-stage thirst hold (5s=24h, 10s=48h) -->
+<!-- Water the Plant — v1.4 — 2026-08-06 — thirsty nudge: watering can pulses gently once the plant crosses the 24h droop point, stops the moment watering starts -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -46,6 +46,13 @@
   }
   .pip.full { background: #6f8fae; border-color: #6f8fae; }
   #sun { opacity: 0; transition: opacity 0.9s ease; }
+  /* thirsty nudge: gentle, slow breathing pulse on the can (scales around its own centre) */
+  #canArt { transform-box: fill-box; transform-origin: center; }
+  #canArt.thirsty-pulse { animation: thirstyPulse 3s ease-in-out infinite; }
+  @keyframes thirstyPulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.05); }
+  }
   #ver {
     position: fixed; bottom: 10px; left: 12px;
     font-size: 11px; color: #d6d0c4;
@@ -123,7 +130,7 @@
     <div class="pip" id="pip2"></div>
   </div>
 
-  <div id="ver">v1.3 &middot; 2026-07-05</div>
+  <div id="ver">v1.4 &middot; 2026-08-06</div>
 </div>
 
 <script>
@@ -141,6 +148,7 @@
   var lastPour = Number(localStorage.getItem(K_LASTPOUR)) || 0;
   var SESSION_MS = 15 * 60000;    // partial waterings expire after 15 min (taps happen together)
   var SURPRISE_CHANCE = 0.2;      // 1 in 5 full waterings brings a visitor
+  var THIRSTY_H = 24;             // the 24h droop point — can pulses gently to nudge for water
   var displayD = 0;
   var wiggleUntil = 0;
 
@@ -440,6 +448,7 @@
     housekeeping();
     pourCommitted = false;
     anim = { start: performance.now() };
+    updatePulse();   // stop the thirsty pulse the moment watering starts
   }
 
   // ---------- make-thirsty: hold the pot for 5 seconds ----------
@@ -501,9 +510,20 @@
     }
   }
 
+  // ---------- thirsty nudge ----------
+  // Once the plant is thirsty (24h droop) and idle, breathe the can gently until watering begins.
+  var canPulsing = false;
+  function updatePulse() {
+    var want = !anim && pours === 0 && hoursSince() >= THIRSTY_H;
+    if (want === canPulsing) return;      // only touch the DOM when the state flips
+    canPulsing = want;
+    document.getElementById("canArt").classList.toggle("thirsty-pulse", want);
+  }
+
   // ---------- main loop ----------
   function frame(now) {
     housekeeping();
+    updatePulse();
     var tgt = targetD();
     if (Math.abs(tgt - displayD) < 0.002) displayD = tgt;
     else displayD += (tgt - displayD) * 0.08;
